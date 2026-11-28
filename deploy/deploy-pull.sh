@@ -75,6 +75,11 @@ if command -v unzip >/dev/null 2>&1; then
   fi
 fi
 
+# --- free the Next.js runtime cache BEFORE extracting, so a build that has
+# already grown .next/cache up to the file-count (inode) quota can still unpack
+# the new chunks. The cache is regenerated on demand; clearing it loses nothing. ---
+rm -rf "${WEBROOT}/.next/cache" 2>/dev/null || true
+
 # --- extract (overwrite-merge; never deletes existing files) ---
 log "extracting into ${WEBROOT} ..."
 if command -v unzip >/dev/null 2>&1; then
@@ -94,10 +99,6 @@ PY
 else
   log "ERROR: neither 'unzip' nor 'python3' is available; cannot extract"; exit 0
 fi
-
-# --- clear Next.js runtime cache so it can't grow without bound across deploys
-# and exhaust the file-count (inode) quota; it is regenerated on demand. ---
-rm -rf "${WEBROOT}/.next/cache" 2>/dev/null || true
 
 # --- warn (do not auto-install) if dependencies changed ---
 if command -v sha1sum >/dev/null 2>&1 && [ -f "${WEBROOT}/package.json" ]; then

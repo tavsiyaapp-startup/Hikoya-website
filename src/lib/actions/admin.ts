@@ -27,6 +27,7 @@ import { ROUTES } from "@/lib/constants";
 import { getStaffSession } from "@/server/auth/staff";
 import { canChangeUserStatus, canVerifyUser } from "@/server/authz/policy";
 import { deleteUpload, InvalidUploadError, saveUpload, uploadUrlPrefix } from "@/server/storage/local";
+import { anonymizeAccount } from "@/server/data/account";
 
 // Identity comes from Better Auth (Phase 1 of the Supabase exit, see
 // src/server/auth/staff.ts). The writes below used to go through
@@ -428,6 +429,35 @@ export async function toggleUserVerified(userId: string, verified: boolean): Pro
     .returning({ username: profiles.username });
   revalidatePath(`${ROUTES.admin}/users`);
   if (data?.username) revalidatePath(ROUTES.author(data.username));
+  return true;
+}
+
+// Permanent account deletion from the admin side (/admin/users/[id]). Admin
+// only, never yourself, and never another staff account — an admin or moderator
+// is removed deliberately, not with a one-click button. The account is
+// anonymized and its works hidden (src/server/data/account.ts), exactly like a
+// user's own self-delete. Returns false when refused so the UI can say so.
+export async function deleteUserAccountAdmin(userId: string): Promise<boolean> {
+  const admin = await requireAdmin();
+  if (userId === admin.id) return false;
+  const db = getDb();
+  const [target] = await db
+    .select({ role: profiles.role, deleted_at: profiles.deleted_at })
+    .from(profiles)
+    .where(eq(profiles.id, userId))
+    .limit(1);
+  if (!target || target.deleted_at || target.role === "admin" || target.role === "moderator") return false;
+  try {
+    const result = await anonymizeAccount(userId);
+    if (!result) return false;
+    if (result.oldAvatarUrl) await deleteUpload(result.oldAvatarUrl).catch(() => {});
+    revalidatePath(ROUTES.author(result.oldUsername));
+  } catch (err) {
+    console.error("[admin] deleteUserAccountAdmin failed", err);
+    return false;
+  }
+  revalidatePath(`${ROUTES.admin}/users`);
+  revalidatePath(ROUTES.admin);
   return true;
 }
 

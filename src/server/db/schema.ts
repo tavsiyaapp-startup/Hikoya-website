@@ -126,6 +126,12 @@ export const profiles = pgTable("profiles", {
   // first change is always allowed. Added 28.10.2026
   // (D:/QIZLAB/backups/profiles_username_changed_at.sql).
   username_changed_at: timestamp("username_changed_at", { withTimezone: true }),
+  // Set when the account is deleted: the row is kept but anonymized and the
+  // works are hidden (src/server/data/account.ts). NULL = a normal, live
+  // account. A set value locks the account out of signing in (current-user.ts)
+  // and hides it from the author page and admin lists. Added 05.12.2026
+  // (D:/QIZLAB/backups/profiles_deleted_at.sql).
+  deleted_at: timestamp("deleted_at", { withTimezone: true }),
 }, (table) => [
   unique("profiles_telegram_id_key").on(table.telegram_id),
   unique("profiles_username_key").on(table.username),

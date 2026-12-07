@@ -1,7 +1,7 @@
 import "server-only";
 import { isTelegramPlaceholderEmail } from "@/lib/telegram-account";
 import { logQueryError } from "@/lib/queries/query-errors";
-import { and, eq, count, sql } from "drizzle-orm";
+import { and, eq, count, isNull, sql } from "drizzle-orm";
 import { getDb } from "@/server/db/client";
 import { achievements, profiles, stories, userAchievements } from "@/server/db/schema";
 import type { Profile } from "@/types/database";
@@ -13,6 +13,7 @@ function toProfile(row: typeof profiles.$inferSelect): Profile {
     created_at: row.created_at.toISOString(),
     last_seen_at: row.last_seen_at ? row.last_seen_at.toISOString() : null,
     username_changed_at: row.username_changed_at ? row.username_changed_at.toISOString() : null,
+    deleted_at: row.deleted_at ? row.deleted_at.toISOString() : null,
   };
 }
 
@@ -21,7 +22,13 @@ export async function getProfileByUsername(username: string): Promise<Profile | 
     const db = getDb();
     // Case-insensitive: usernames are stored with the case the owner chose,
     // but /author/<name> must resolve however the link was cased.
-    const [row] = await db.select().from(profiles).where(sql`lower(${profiles.username}) = ${username.toLowerCase()}`).limit(1);
+    // A deleted/anonymized account is not a real author page — it resolves to
+    // notFound() on /author/<name>, and its throwaway deleted_<...> handle 404s too.
+    const [row] = await db
+      .select()
+      .from(profiles)
+      .where(and(sql`lower(${profiles.username}) = ${username.toLowerCase()}`, isNull(profiles.deleted_at)))
+      .limit(1);
     return row ? toProfile(row) : null;
   } catch (err) {
     logQueryError("getProfileByUsername", err);

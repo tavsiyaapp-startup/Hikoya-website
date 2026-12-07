@@ -54,6 +54,9 @@ export interface Profile {
   // Last @username change (src/lib/actions/profile.ts). Optional: older
   // hand-built Profile literals don't set it. Added 28.10.2026.
   username_changed_at?: string | null;
+  // Set when the account was deleted/anonymized (src/server/data/account.ts).
+  // Optional: older hand-built Profile literals don't set it. Added 05.12.2026.
+  deleted_at?: string | null;
 }
 
 // Work type: a normal text work, or a manga/comic (chapters are page images).

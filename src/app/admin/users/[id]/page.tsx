@@ -20,6 +20,7 @@ import { AdminHeader } from "../../AdminHeader";
 import { UserStatusButton } from "../UserStatusButton";
 import { AdminBadgesPanel } from "./AdminBadgesPanel";
 import { TransferStoriesPanel } from "./TransferStoriesPanel";
+import { DeleteUserPanel } from "./DeleteUserPanel";
 import { LastSeen } from "../LastSeen";
 import { plural } from "@/lib/plural";
 
@@ -134,6 +135,13 @@ export default async function AdminUserProfilePage({
         />
 
         {isAdmin && <TransferStoriesPanel userId={profile.id} displayName={profile.display_name} />}
+
+        {/* Permanent delete — admins only, never against another staff account
+            (an admin/moderator is removed deliberately, not here), and not for
+            an account that is already deleted. */}
+        {isAdmin && !profile.deleted_at && profile.role !== "admin" && profile.role !== "moderator" && (
+          <DeleteUserPanel userId={profile.id} displayName={profile.display_name} />
+        )}
 
         <div className="mb-5.5 flex gap-2.5 overflow-x-auto">
           {TABS.map((key) => (

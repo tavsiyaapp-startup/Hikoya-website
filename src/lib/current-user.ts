@@ -38,12 +38,19 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
     const [row] = await db.select().from(profiles).where(eq(profiles.id, session.user.id)).limit(1);
     if (!row) return { id: session.user.id, email: session.user.email ?? null, profile: null };
 
+    // A deleted/anonymized account must never resolve to a signed-in user, even
+    // if a stale session cookie is still presented (the session row is removed
+    // on deletion, so this is the authoritative backstop).
+    if (row.deleted_at) return null;
+
     const profile: Profile = {
       ...row,
       onboarded_at: row.onboarded_at ? row.onboarded_at.toISOString() : null,
       created_at: row.created_at.toISOString(),
       last_seen_at: row.last_seen_at ? row.last_seen_at.toISOString() : null,
       username_changed_at: row.username_changed_at ? row.username_changed_at.toISOString() : null,
+      // Always null here — the guard above returns early for a deleted account.
+      deleted_at: null,
     };
 
     // "Last seen" for the admin users list — written at most once a minute

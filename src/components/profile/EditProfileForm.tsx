@@ -16,6 +16,7 @@ import { Textarea } from "@/components/ui/Textarea";
 import { Button } from "@/components/ui/Button";
 import { Toggle } from "@/components/ui/Toggle";
 import { SignOutButton } from "@/components/profile/SignOutButton";
+import { DeleteAccountButton } from "@/components/profile/DeleteAccountButton";
 import { TelegramLoginButton } from "@/components/auth/TelegramLoginButton";
 import { isTelegramPlaceholderEmail } from "@/lib/telegram-account";
 
@@ -359,6 +360,10 @@ export function EditProfileForm({
 
       <div className="border-t border-border-soft pt-4">
         <SignOutButton />
+      </div>
+
+      <div className="border-t border-border-soft pt-4">
+        <DeleteAccountButton username={username} />
       </div>
     </div>
   );

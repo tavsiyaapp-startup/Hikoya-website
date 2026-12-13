@@ -332,6 +332,74 @@ button:not(:disabled):active {
   transform: scale(0.98);
 }
 
+/* ---- Seasonal "rope light" garland around the floating menu (GarlandLayer,
+   winter only). The wire path + bulb positions are generated per menu width in
+   GarlandLayer.tsx; here are the shared styles + the colour cycle. ---- */
+.hk-rope {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke: rgba(70, 60, 105, 0.42);
+}
+[data-theme="dark"] .hk-rope {
+  stroke: rgba(205, 196, 228, 0.22);
+}
+
+.hk-bulb {
+  position: absolute;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  /* static fallback colour (used under prefers-reduced-motion, where the
+     animation is off) — otherwise the keyframes drive the colour. */
+  background: var(--hk-static, #3b82f6);
+  box-shadow:
+    0 0 5px 1px var(--hk-static, #3b82f6),
+    0 0 11px 3px color-mix(in srgb, var(--hk-static, #3b82f6) 50%, transparent);
+  animation: hk-garland var(--hk-dur, 4.5s) linear infinite;
+  animation-delay: var(--hk-delay, 0s);
+}
+.hk-bulb::before {
+  content: "";
+  position: absolute;
+  top: 12%;
+  left: 16%;
+  width: 34%;
+  height: 34%;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.85);
+}
+.hk-bulb-back {
+  filter: brightness(0.78);
+}
+
+@keyframes hk-garland {
+  0% { background: #3b82f6; box-shadow: 0 0 5px 1px #3b82f6, 0 0 11px 3px rgba(59, 130, 246, 0.5); }
+  20% { background: #22c55e; box-shadow: 0 0 5px 1px #22c55e, 0 0 11px 3px rgba(34, 197, 94, 0.5); }
+  40% { background: #ef4444; box-shadow: 0 0 5px 1px #ef4444, 0 0 11px 3px rgba(239, 68, 68, 0.5); }
+  60% { background: #facc15; box-shadow: 0 0 5px 1px #facc15, 0 0 11px 3px rgba(250, 204, 21, 0.5); }
+  80% { background: #fb923c; box-shadow: 0 0 5px 1px #fb923c, 0 0 11px 3px rgba(251, 146, 60, 0.5); }
+  100% { background: #3b82f6; box-shadow: 0 0 5px 1px #3b82f6, 0 0 11px 3px rgba(59, 130, 246, 0.5); }
+}
+
+/* The menu text sits above the garland; a soft halo in the menu's own bg colour
+   keeps letters + icons crisp when a bright bulb passes behind them. Applied to
+   the items row only while the garland is on (winter). */
+.hk-garland-halo a:not([aria-current="page"]) {
+  text-shadow:
+    0 0 5px var(--color-card),
+    0 0 3px var(--color-card),
+    0 0 2px var(--color-card);
+}
+.hk-garland-halo a:not([aria-current="page"]) svg {
+  filter: drop-shadow(0 0 2.5px var(--color-card)) drop-shadow(0 0 1.5px var(--color-card));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hk-bulb {
+    animation: none;
+  }
+}
+
 /* "Double bezel": a card that sits in a soft tray — a 6px tinted rim with
    a hairline edge around it — drawn with shadows only, so any existing
    card gets it with one class and no extra markup. For the few blocks that

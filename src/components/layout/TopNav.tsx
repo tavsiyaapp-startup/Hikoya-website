@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { clsx } from "clsx";
 import { useLocale } from "@/lib/i18n/LocaleProvider";
 import { ROUTES } from "@/lib/constants";
@@ -22,6 +22,7 @@ import {
 } from "@/components/ui/icons";
 import type { CurrentUser } from "@/lib/current-user";
 import { InstallAppButton } from "@/components/layout/InstallAppButton";
+import { GarlandLayer } from "@/components/seasonal/GarlandLayer";
 
 // Same site accounts already linked from the Footer — icon-only here, no
 // label, since this bar is otherwise all primary site navigation.
@@ -34,10 +35,26 @@ function isActive(pathname: string, href: string) {
   return pathname === base || (base === ROUTES.forum && pathname.startsWith(`${ROUTES.forum}/`));
 }
 
+// Winter = December, January, February (matches SnowLayer / GiftStack).
+function isWinter(d: Date): boolean {
+  const m = d.getMonth();
+  return m === 11 || m === 0 || m === 1;
+}
+
 export function TopNav({ user }: { user: CurrentUser | null }) {
   const { t } = useLocale();
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const pillRef = useRef<HTMLDivElement>(null);
+  const [winter, setWinter] = useState(false);
+  useEffect(() => {
+    if (!isWinter(new Date())) return; // only during winter; nothing otherwise
+    // One-time client mount sync (the date is only knowable in the browser
+    // without a hydration mismatch), hence the scoped rule exception — same
+    // pattern as SnowLayer.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setWinter(true);
+  }, []);
 
   const items = [
     { href: ROUTES.home, icon: HomeIcon, label: t.nav.home, locked: false },
@@ -66,8 +83,18 @@ export function TopNav({ user }: { user: CurrentUser | null }) {
         {/* w-fit + mx-auto (not justify-center) so the pill stays centered
             when it fits, but on narrow screens where it overflows, auto
             margins collapse to 0 and both ends stay reachable by scroll. */}
-        <div className="pointer-events-auto mx-auto flex w-fit max-w-full items-center rounded-full border border-border/80 bg-card/80 p-1 shadow-[0_12px_32px_-18px_rgba(45,31,85,0.45)] backdrop-blur-xl">
-          <div className="no-scrollbar flex min-w-0 gap-0.5 overflow-x-auto">
+        <div
+          ref={pillRef}
+          className="pointer-events-auto relative isolate mx-auto flex w-fit max-w-full items-center rounded-full p-1"
+        >
+          {/* Frosted background as its own layer, so the winter garland can sit
+              ON TOP of it but UNDER the menu text (labels stay readable). */}
+          <div className="absolute inset-0 z-[2] rounded-full border border-border/80 bg-card/80 shadow-[0_12px_32px_-18px_rgba(45,31,85,0.45)] backdrop-blur-xl" />
+
+          {winter && <GarlandLayer targetRef={pillRef} />}
+
+          <div className={clsx("relative z-[4] flex min-w-0 items-center", winter && "hk-garland-halo")}>
+            <div className="no-scrollbar flex min-w-0 gap-0.5 overflow-x-auto">
             {items.map((item) => {
               const active = isActive(pathname, item.href);
               return (
@@ -114,6 +141,7 @@ export function TopNav({ user }: { user: CurrentUser | null }) {
             >
               <SendIcon width={17} height={17} />
             </a>
+          </div>
           </div>
         </div>
       </nav>

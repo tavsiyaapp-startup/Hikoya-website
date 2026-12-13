@@ -3,7 +3,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { clsx } from "clsx";
 import { useLocale } from "@/lib/i18n/LocaleProvider";
 import { ROUTES } from "@/lib/constants";
@@ -12,12 +12,27 @@ import { BellIcon, SearchIcon } from "@/components/ui/icons";
 import { UserMenu } from "@/components/layout/UserMenu";
 import { ThemeSwitch } from "@/components/layout/ThemeSwitch";
 import { GiftStack } from "@/components/seasonal/GiftStack";
+import { GarlandEdge } from "@/components/seasonal/GarlandMobile";
 import type { CurrentUser } from "@/lib/current-user";
+
+// Winter = December, January, February (matches the other seasonal pieces).
+function isWinter(d: Date): boolean {
+  const m = d.getMonth();
+  return m === 11 || m === 0 || m === 1;
+}
 
 export function Header({ user, unreadCount = 0 }: { user: CurrentUser | null; unreadCount?: number }) {
   const { locale, setLocale, t } = useLocale();
   const router = useRouter();
   const [query, setQuery] = useState("");
+  const headerRef = useRef<HTMLElement>(null);
+  const [winter, setWinter] = useState(false);
+  useEffect(() => {
+    if (!isWinter(new Date())) return; // only during winter; nothing otherwise
+    // One-time client mount sync — same pattern as SnowLayer; scoped exception.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setWinter(true);
+  }, []);
 
   function handleSearchSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -25,7 +40,17 @@ export function Header({ user, unreadCount = 0 }: { user: CurrentUser | null; un
   }
 
   return (
-    <header className="site-header sticky top-0 z-20 flex h-[64px] items-center gap-3 border-b border-border/70 bg-card/80 px-3 backdrop-blur-xl sm:h-[76px] sm:gap-5 sm:px-5 lg:gap-7 lg:px-8">
+    <header ref={headerRef} className="site-header sticky top-0 z-20 h-[64px] sm:h-[76px]">
+      {/* Frosted background as its own layer so the winter header garland can
+          tuck behind it on mobile; keeps the backdrop-blur + bottom border
+          exactly as before. */}
+      <div className="absolute inset-0 z-[2] border-b border-border/70 bg-card/80 backdrop-blur-xl" />
+
+      {/* Mobile-only: a rope of lights along the header's bottom edge (winter;
+          desktop has the pill garland instead). */}
+      <div className="contents sm:hidden">{winter && <GarlandEdge targetRef={headerRef} />}</div>
+
+      <div className="relative z-[4] flex h-full items-center gap-3 px-3 sm:gap-5 sm:px-5 lg:gap-7 lg:px-8">
       <Link prefetch={false} href={ROUTES.home} className="flex shrink-0 items-center gap-2.5 lg:min-w-[13rem] lg:gap-3">
         <Image src="/images/logo.png" alt="Hikoya" width={36} height={36} className="object-contain sm:h-11 sm:w-11" />
         <span className="hidden font-script text-[24px] leading-none text-ink sm:inline sm:text-[30px]">
@@ -33,7 +58,7 @@ export function Header({ user, unreadCount = 0 }: { user: CurrentUser | null; un
         </span>
         {/* Seasonal: a small stack of gifts next to the wordmark (winter only;
             GiftStack renders nothing the rest of the year). */}
-        <GiftStack className="hidden shrink-0 sm:flex" />
+        <GiftStack className="flex shrink-0 max-[359px]:hidden" />
       </Link>
 
       <form onSubmit={handleSearchSubmit} className="relative mx-auto hidden max-w-[620px] flex-1 md:block">
@@ -117,6 +142,7 @@ export function Header({ user, unreadCount = 0 }: { user: CurrentUser | null; un
             </Link>
           </>
         )}
+      </div>
       </div>
     </header>
   );

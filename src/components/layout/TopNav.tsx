@@ -23,6 +23,7 @@ import {
 import type { CurrentUser } from "@/lib/current-user";
 import { InstallAppButton } from "@/components/layout/InstallAppButton";
 import { GarlandLayer } from "@/components/seasonal/GarlandLayer";
+import { GarlandRing } from "@/components/seasonal/GarlandMobile";
 
 // Same site accounts already linked from the Footer — icon-only here, no
 // label, since this bar is otherwise all primary site navigation.
@@ -46,6 +47,7 @@ export function TopNav({ user }: { user: CurrentUser | null }) {
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
   const pillRef = useRef<HTMLDivElement>(null);
+  const fabRef = useRef<HTMLButtonElement>(null);
   const [winter, setWinter] = useState(false);
   useEffect(() => {
     if (!isWinter(new Date())) return; // only during winter; nothing otherwise
@@ -204,14 +206,19 @@ export function TopNav({ user }: { user: CurrentUser | null }) {
         )}
       />
 
-      <button
-        type="button"
-        onClick={() => setMobileOpen((v) => !v)}
-        aria-label={t.nav.home}
-        className="site-fab fixed bottom-5 right-4 z-30 flex h-13 w-13 cursor-pointer items-center justify-center rounded-full bg-accent text-on-accent hover:bg-accent-hover shadow-[0_10px_24px_-12px_rgba(85,53,166,0.6)] transition hover:brightness-110 sm:hidden"
-      >
-        {mobileOpen ? <CloseIcon /> : <MenuIcon />}
-      </button>
+      <div className="site-fab fixed bottom-5 right-4 z-30 h-13 w-13 sm:hidden">
+        {/* winter: a ring of lights hugging the menu button */}
+        {winter && <GarlandRing targetRef={fabRef} />}
+        <button
+          ref={fabRef}
+          type="button"
+          onClick={() => setMobileOpen((v) => !v)}
+          aria-label={t.nav.home}
+          className="relative z-[2] flex h-13 w-13 cursor-pointer items-center justify-center rounded-full bg-accent text-on-accent hover:bg-accent-hover shadow-[0_10px_24px_-12px_rgba(85,53,166,0.6)] transition hover:brightness-110"
+        >
+          {mobileOpen ? <CloseIcon /> : <MenuIcon />}
+        </button>
+      </div>
     </>
   );
 }

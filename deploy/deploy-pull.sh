@@ -55,9 +55,16 @@ trap 'rmdir "$LOCK" 2>/dev/null || true; rm -rf "$WORK" 2>/dev/null || true' EXI
 THUMBS_DIR="${WEBROOT}/public/uploads/.thumbs"
 THUMB_BUDGET=18000   # start pruning above this many cached thumbnail files
 THUMB_TARGET=12000   # prune back down to this (hysteresis — not every tick)
-if [ -d "$THUMBS_DIR" ]; then
+THUMB_HARD=40000     # above this it's a runaway: reset the whole cache in one go
+if [ -d "$THUMBS_DIR" ] && [[ "$THUMBS_DIR" == *"/public/uploads/.thumbs" ]]; then
   TC="$(find "$THUMBS_DIR" -type f 2>/dev/null | wc -l | tr -d '[:space:]')"
-  if [ "${TC:-0}" -gt "$THUMB_BUDGET" ]; then
+  if [ "${TC:-0}" -gt "$THUMB_HARD" ]; then
+    # Runaway: a sort over this many files would itself hammer an already-choked
+    # disk. Drop the whole cache in one cheap operation; thumbnails regenerate on
+    # next view. The path guard above keeps this rm scoped to .thumbs only.
+    rm -rf "$THUMBS_DIR" 2>/dev/null || true
+    log "thumbs prune: ${TC} files over hard limit ${THUMB_HARD}; reset the entire .thumbs cache"
+  elif [ "${TC:-0}" -gt "$THUMB_BUDGET" ]; then
     EXCESS=$((TC - THUMB_TARGET))
     find "$THUMBS_DIR" -type f -printf '%T@ %p\n' 2>/dev/null \
       | sort -n \

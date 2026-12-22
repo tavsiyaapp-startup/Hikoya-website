@@ -240,4 +240,20 @@ export async function deleteUpload(url: string | null | undefined): Promise<void
     // orphaned file at worst — never surface this to the caller
     if ((err as NodeJS.ErrnoException).code !== "ENOENT") console.error("[uploads] delete failed", relative, err);
   }
+  // Also drop any cached thumbnails for this original. Without this, replacing
+  // or deleting a cover/avatar/manga page leaves its .thumbs/<width>/<path>.webp
+  // copies behind forever — and those orphans are what slowly fill the inode/
+  // disk quota until new uploads start failing. Best-effort; a missing one (e.g.
+  // a width never viewed, or a GIF, which is never thumbnailed) is fine.
+  await Promise.all(
+    THUMB_WIDTHS.map(async (width) => {
+      const thumb = path.join(THUMBS_ROOT, String(width), `${relative}.webp`);
+      if (!thumb.startsWith(THUMBS_ROOT + path.sep)) return;
+      try {
+        await unlink(thumb);
+      } catch (err) {
+        if ((err as NodeJS.ErrnoException).code !== "ENOENT") console.error("[uploads] thumb delete failed", thumb, err);
+      }
+    })
+  );
 }

@@ -45,6 +45,29 @@ if ! mkdir "$LOCK" 2>/dev/null; then
 fi
 trap 'rmdir "$LOCK" 2>/dev/null || true; rm -rf "$WORK" 2>/dev/null || true' EXIT
 
+# --- keep the on-view thumbnail cache bounded (runs EVERY tick, before the
+# change gate). public/uploads/.thumbs grows as covers/avatars/manga pages are
+# viewed; the app only prunes a thumbnail when its original is deleted, so on a
+# tight inode/disk quota the still-live thumbnails eventually fill it and new
+# uploads fail ("can't set a cover"). When over budget, evict the OLDEST
+# thumbnails down to the target; each one regenerates on next view. Tune the two
+# numbers to the host's real inode quota. ---
+THUMBS_DIR="${WEBROOT}/public/uploads/.thumbs"
+THUMB_BUDGET=18000   # start pruning above this many cached thumbnail files
+THUMB_TARGET=12000   # prune back down to this (hysteresis — not every tick)
+if [ -d "$THUMBS_DIR" ]; then
+  TC="$(find "$THUMBS_DIR" -type f 2>/dev/null | wc -l | tr -d '[:space:]')"
+  if [ "${TC:-0}" -gt "$THUMB_BUDGET" ]; then
+    EXCESS=$((TC - THUMB_TARGET))
+    find "$THUMBS_DIR" -type f -printf '%T@ %p\n' 2>/dev/null \
+      | sort -n \
+      | head -n "$EXCESS" \
+      | cut -d' ' -f2- \
+      | xargs -r -d '\n' rm -f 2>/dev/null || true
+    log "thumbs prune: ${TC} files over budget ${THUMB_BUDGET}; removed ~${EXCESS} oldest (target ${THUMB_TARGET})"
+  fi
+fi
+
 # --- change gate (with a heartbeat so a stuck deploy is visible in the log) ---
 REMOTE_SHA="$(curl -fsSL --max-time 30 "${NOCACHE[@]}" "$SHA_URL" | tr -d '[:space:]')"
 RC=$?

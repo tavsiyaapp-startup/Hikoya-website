@@ -75,6 +75,22 @@ if [ -d "$THUMBS_DIR" ] && [[ "$THUMBS_DIR" == *"/public/uploads/.thumbs" ]]; th
   fi
 fi
 
+# --- bound the Next.js runtime cache too (runs EVERY tick). The fetch cache
+# under .next/cache (Next's server-side fetch() results) keeps growing BETWEEN
+# deploys and is otherwise only cleared on a new build — so on a tight quota it
+# fills the disk on its own over a few days. Clear the whole .next/cache when it
+# is over budget; it regenerates on demand. (The deploy also clears it before an
+# extract; this just closes the between-deploys gap.) ---
+NEXT_CACHE="${WEBROOT}/.next/cache"
+NEXT_CACHE_BUDGET=8000   # files; above this, drop the runtime cache
+if [ -d "$NEXT_CACHE" ] && [[ "$NEXT_CACHE" == *"/.next/cache" ]]; then
+  NC="$(find "$NEXT_CACHE" -type f 2>/dev/null | wc -l | tr -d '[:space:]')"
+  if [ "${NC:-0}" -gt "$NEXT_CACHE_BUDGET" ]; then
+    rm -rf "$NEXT_CACHE" 2>/dev/null || true
+    log "next-cache prune: ${NC} files over budget ${NEXT_CACHE_BUDGET}; cleared .next/cache (regenerates)"
+  fi
+fi
+
 # --- change gate (with a heartbeat so a stuck deploy is visible in the log) ---
 REMOTE_SHA="$(curl -fsSL --max-time 30 "${NOCACHE[@]}" "$SHA_URL" | tr -d '[:space:]')"
 RC=$?

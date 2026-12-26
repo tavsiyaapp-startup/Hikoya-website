@@ -14,6 +14,24 @@
 // across workers automatically (round-robin on Linux).
 const { createServer } = require("http");
 const cluster = require("cluster");
+const fs = require("fs");
+const path = require("path");
+
+// The deploy package has no next.config.ts, and without it a custom server
+// silently runs on Next's DEFAULT settings: isrFlushToDisk went back to true,
+// so .next/cache/fetch-cache grew until the hosting quota was full and cover
+// uploads failed. `next build` saves the resolved config next to the build, so
+// hand that over before loading Next — the same thing Next's own generated
+// standalone server.js does. Don't ship next.config.ts instead: it would
+// recompute deploymentId on the server and no longer match the build.
+const builtConfigFile = path.join(__dirname, ".next", "required-server-files.json");
+try {
+  const { config } = JSON.parse(fs.readFileSync(builtConfigFile, "utf8"));
+  process.env.__NEXT_PRIVATE_STANDALONE_CONFIG = JSON.stringify(config);
+} catch (err) {
+  console.error("build config not loaded, Next will use its defaults (disk cache will grow):", err);
+}
+
 const next = require("next");
 
 const port = process.env.PORT || 3000;
